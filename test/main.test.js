@@ -73,6 +73,34 @@ describe('new Generator', function () {
     });
   });
 
+  it('uses the declared inline model type for Java keyword fields', function () {
+    const dsl = `model KeywordResponse = {
+  data?: {
+    package?: {
+      quota?: string
+    }(name='package')
+  }(name='data')
+}`;
+    const mainFilePath = path.join(__dirname, 'keyword-response.dara');
+    for (const enableMinimizeModelName of [false, true]) {
+      const outputDir = path.join(__dirname, 'output', `keyword-inline-${enableMinimizeModelName}`);
+      const generator = new Generator({
+        outputDir,
+        package: 'com.aliyun.test',
+        java: {},
+        enableMinimizeModelName,
+      });
+      generator.visit(DSL.parse(dsl, mainFilePath));
+      const java = fs.readFileSync(path.join(outputDir, 'src/main/java/com/aliyun/test/models/KeywordResponse.java'), 'utf8');
+      const subModelName = enableMinimizeModelName ? 'Package' : 'KeywordResponseDataPackage';
+      assert.ok(java.includes(`public static class ${subModelName} extends TeaModel`));
+      assert.ok(java.includes('@NameInMap("package")'));
+      assert.ok(java.includes(`public ${subModelName} _package;`));
+      assert.ok(java.includes(`set_package(${subModelName} _package)`));
+      assert.ok(java.includes(`public ${subModelName} get_package()`));
+    }
+  });
+
   it('one api should ok', function () {
     const outputDir = path.join(__dirname, 'output/api');
     const mainFilePath = path.join(__dirname, 'fixtures/api/main.dara');
